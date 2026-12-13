@@ -3,7 +3,7 @@ import type { Chamado, ImagemAnexada, MensagemChat } from './types';
 import './App.css';
 
 const MENSAGEM_BOAS_VINDAS =
-  'Olá! Sou o assistente de Suporte Técnico. Você pode descrever o problema ou anexar/colar um print do erro que eu analiso e abro o chamado técnico para você.';
+  'Olá! Sou o assistente de Suporte Técnico. Descreva o problema ou anexe um print do erro que eu analiso e abro o chamado técnico para você. Após a abertura do protocolo, basta aguardar no chat que logo você será atendido pelo suporte técnico.';
 
 export function App() {
   const [abaMobile, setAbaMobile] = useState<'chat' | 'fila'>('chat');
