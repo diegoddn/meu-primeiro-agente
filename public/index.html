@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="/manifest.json" />
+    <title>Service Desk IA - Suporte Técnico</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 16px;
+        }
+
+        .app-layout {
+            display: flex;
+            gap: 16px;
+            width: 100%;
+            max-width: 1150px;
+            height: 92vh;
+        }
+
+        /* Coluna Esquerda: Chat */
+        .chat-container {
+            flex: 1.2;
+            background: #1e293b;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            border: 1px solid #334155;
+        }
+
+        header {
+            background: #0f172a;
+            padding: 16px 20px;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h1 {
+            font-size: 1.05rem;
+            color: #38bdf8;
+        }
+
+        header button {
+            background: #334155;
+            color: #e2e8f0;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+
+        header button:hover {
+            background: #475569;
+        }
+
+        #mensagens {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .msg {
+            max-width: 82%;
+            padding: 12px 16px;
+            border-radius: 12px;
+            line-height: 1.5;
+            font-size: 0.95rem;
+            white-space: pre-line;
+        }
+
+        .msg.user {
+            background: #0284c7;
+            color: #fff;
+            align-self: flex-end;
+            border-bottom-right-radius: 2px;
+        }
+
+        .msg.bot {
+            background: #334155;
+            color: #f1f5f9;
+            align-self: flex-start;
+            border-bottom-left-radius: 2px;
+        }
+
+        .msg.typing {
+            font-style: italic;
+            color: #94a3b8;
+        }
+
+        .msg img {
+            max-width: 100%;
+            max-height: 220px;
+            border-radius: 8px;
+            margin-top: 8px;
+            display: block;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        /* Área de Pré-visualização de Imagem */
+        #preview-container {
+            display: none;
+            padding: 10px 14px 0;
+            background: #0f172a;
+            border-top: 1px solid #334155;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #preview-img {
+            height: 60px;
+            border-radius: 6px;
+            border: 1px solid #38bdf8;
+        }
+
+        #btn-remover-img {
+            background: #ef4444;
+            color: #fff;
+            border: none;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* Formulário */
+        form {
+            display: flex;
+            align-items: flex-end;
+            padding: 14px;
+            background: #0f172a;
+            gap: 8px;
+        }
+
+        #btn-anexar {
+            background: #334155;
+            color: #e2e8f0;
+            border: none;
+            height: 46px;
+            width: 46px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        #btn-anexar:hover {
+            background: #475569;
+        }
+
+        textarea {
+            flex: 1;
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            background: #1e293b;
+            color: #fff;
+            outline: none;
+            font-size: 16px;
+            font-family: inherit;
+            line-height: 1.4;
+            resize: none;
+            min-height: 46px;
+            max-height: 140px;
+            overflow-y: hidden;
+        }
+
+        textarea:focus {
+            border-color: #38bdf8;
+        }
+
+        button[type="submit"] {
+            background: #38bdf8;
+            color: #0f172a;
+            font-weight: bold;
+            border: none;
+            height: 46px;
+            padding: 0 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        button[type="submit"]:hover {
+            background: #7dd3fc;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Coluna Direita: Fila de Chamados */
+        .painel-db {
+            flex: 1;
+            background: #1e293b;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 1px solid #334155;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+        }
+
+        .resumo-status {
+            display: flex;
+            gap: 8px;
+            padding: 12px 16px;
+            background: #0f172a;
+            border-bottom: 1px solid #334155;
+        }
+
+        .stat-box {
+            flex: 1;
+            background: #1e293b;
+            padding: 8px;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid #334155;
+        }
+
+        .stat-box strong {
+            display: block;
+            font-size: 1.1rem;
+            color: #38bdf8;
+        }
+
+        .stat-box span {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            text-transform: uppercase;
+        }
+
+        .painel-conteudo {
+            padding: 16px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .card-chamado {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-left: 4px solid #38bdf8;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 12px;
+            font-size: 0.88rem;
+        }
+
+        .card-chamado.resolvido {
+            border-left-color: #10b981;
+            opacity: 0.85;
+        }
+
+        .card-chamado.andamento {
+            border-left-color: #f59e0b;
+        }
+
+        .card-chamado-topo {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+            font-weight: bold;
+            color: #38bdf8;
+        }
+
+        .badge {
+            padding: 2px 8px;
+            border-radius: 99px;
+            font-size: 0.75rem;
+            background: #334155;
+            color: #e2e8f0;
+        }
+
+        .card-chamado p {
+            color: #cbd5e1;
+            margin-bottom: 4px;
+        }
+
+        .card-chamado small {
+            color: #64748b;
+            font-size: 0.78rem;
+        }
+
+        @media (max-width: 850px) {
+            body {
+                padding: 8px;
+                align-items: flex-start;
+            }
+
+            .app-layout {
+                flex-direction: column;
+                height: auto;
+            }
+
+            .chat-container {
+                height: 75dvh;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-layout">
+        <!-- Lado Esquerdo: Chat -->
+        <div class="chat-container">
+            <header>
+                <h1>Service Desk IA</h1>
+                <button id="btn-limpar" type="button">Nova Conversa</button>
+            </header>
+
+            <div id="mensagens">
+                <div class="msg bot">Olá! Sou o assistente de Suporte Técnico. Você pode descrever o problema ou anexar/colar um print do erro que eu analiso e abro o chamado técnico para você.</div>
+            </div>
+
+            <!-- Preview da imagem anexada antes de enviar -->
+            <div id="preview-container">
+                <img id="preview-img" src="" alt="Prévia do erro" />
+                <button id="btn-remover-img" type="button" title="Remover imagem">×</button>
+            </div>
+
+            <form id="form-chat">
+                <input type="file" id="input-arquivo" accept="image/*" hidden />
+                <button type="button" id="btn-anexar" title="Anexar print ou foto do erro">📎</button>
+                <textarea id="input-msg" rows="1" placeholder="Digite sua mensagem ou cole um print..."></textarea>
+                <button type="submit" id="btn-enviar">Enviar</button>
+            </form>
+        </div>
+
+        <!-- Lado Direito: Fila de Tickets SQLite -->
+        <div class="painel-db">
+            <header>
+                <h1>Fila de Chamados (suporte.db)</h1>
+                <button id="btn-atualizar" type="button">Atualizar</button>
+            </header>
+
+            <div class="resumo-status">
+                <div class="stat-box"><strong id="count-abertos">0</strong><span>Abertos</span></div>
+                <div class="stat-box"><strong id="count-andamento" style="color: #f59e0b;">0</strong><span>Em
+                        Andamento</span></div>
+                <div class="stat-box"><strong id="count-resolvidos"
+                        style="color: #10b981;">0</strong><span>Resolvidos</span></div>
+            </div>
+
+            <div class="painel-conteudo" id="lista-chamados">
+                <p style="color: #64748b; font-size: 0.88rem;">Nenhum chamado registrado ainda.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('form-chat');
+        const input = document.getElementById('input-msg');
+        const caixaMensagens = document.getElementById('mensagens');
+        const btnEnviar = document.getElementById('btn-enviar');
+        const btnLimpar = document.getElementById('btn-limpar');
+        const btnAtualizar = document.getElementById('btn-atualizar');
+
+        const btnAnexar = document.getElementById('btn-anexar');
+        const inputArquivo = document.getElementById('input-arquivo');
+        const previewContainer = document.getElementById('preview-container');
+        const previewImg = document.getElementById('preview-img');
+        const btnRemoverImg = document.getElementById('btn-remover-img');
+
+        const sessionId = 'sessao-' + Math.random().toString(36).substring(2, 9);
+        let imagemSelecionada = null; // { data: base64SemPrefixo, mimeType: 'image/png', dataUrl: completo }
+
+        function ajustarAlturaCaixa() {
+            input.style.height = '46px';
+            const novaAltura = Math.min(input.scrollHeight, 140);
+            input.style.height = novaAltura + 'px';
+            input.style.overflowY = input.scrollHeight > 140 ? 'auto' : 'hidden';
+        }
+
+        input.addEventListener('input', ajustarAlturaCaixa);
+
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                form.requestSubmit();
+            }
+        });
+
+        // Processa arquivo de imagem selecionado ou colado
+        function carregarImagem(arquivo) {
+            if (!arquivo || !arquivo.type.startsWith('image/')) return;
+            const leitor = new FileReader();
+            leitor.onload = () => {
+                const dataUrl = leitor.result;
+                const base64 = dataUrl.split(',')[1];
+                imagemSelecionada = { data: base64, mimeType: arquivo.type, dataUrl };
+                previewImg.src = dataUrl;
+                previewContainer.style.display = 'flex';
+            };
+            leitor.readAsDataURL(arquivo);
+        }
+
+        function limparImagemSelecionada() {
+            imagemSelecionada = null;
+            inputArquivo.value = '';
+            previewImg.src = '';
+            previewContainer.style.display = 'none';
+        }
+
+        btnAnexar.addEventListener('click', () => inputArquivo.click());
+        inputArquivo.addEventListener('change', (e) => carregarImagem(e.target.files[0]));
+        btnRemoverImg.addEventListener('click', limparImagemSelecionada);
+
+        // Permite colar prints diretamente da área de transferência (Ctrl + V)
+        input.addEventListener('paste', (e) => {
+            const itens = e.clipboardData?.items;
+            if (!itens) return;
+            for (const item of itens) {
+                if (item.type.startsWith('image/')) {
+                    carregarImagem(item.getAsFile());
+                    break;
+                }
+            }
+        });
+
+        function adicionarMensagem(texto, remetente, isTyping = false, imgUrl = null) {
+            const div = document.createElement('div');
+            div.className = `msg ${remetente}` + (isTyping ? ' typing' : '');
+            if (texto) div.textContent = texto;
+            if (imgUrl) {
+                const img = document.createElement('img');
+                img.src = imgUrl;
+                div.appendChild(img);
+            }
+            caixaMensagens.appendChild(div);
+            caixaMensagens.scrollTop = caixaMensagens.scrollHeight;
+            return div;
+        }
+
+        async function carregarChamados() {
+            try {
+                const res = await fetch('/api/chamados');
+                const chamados = await res.json();
+
+                document.getElementById('count-abertos').textContent = chamados.filter(c => c.status === 'Aberto').length;
+                document.getElementById('count-andamento').textContent = chamados.filter(c => c.status === 'Em Andamento').length;
+                document.getElementById('count-resolvidos').textContent = chamados.filter(c => c.status === 'Resolvido').length;
+
+                const listaChamados = document.getElementById('lista-chamados');
+                if (chamados.length === 0) {
+                    listaChamados.innerHTML = '<p style="color: #64748b; font-size: 0.88rem;">Nenhum chamado registrado ainda.</p>';
+                    return;
+                }
+
+                listaChamados.innerHTML = chamados.map(c => {
+                    const classeStatus = c.status === 'Resolvido' ? 'resolvido' : c.status === 'Em Andamento' ? 'andamento' : '';
+                    return `
+            <div class="card-chamado ${classeStatus}">
+              <div class="card-chamado-topo">
+                <span>${c.protocolo} • ${c.categoria}</span>
+                <span class="badge">${c.status} • ${c.prioridade}</span>
+              </div>
+              <p><strong>Solicitante:</strong> ${c.cliente}</p>
+              <p>${c.descricao}</p>
+              <small>Aberto em: ${c.criado_em}</small>
+            </div>
+          `;
+                }).join('');
+            } catch (erro) {
+                console.error('Erro ao carregar chamados:', erro);
+            }
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const texto = input.value.trim();
+            if (!texto && !imagemSelecionada) return;
+
+            const payloadImagem = imagemSelecionada
+                ? { data: imagemSelecionada.data, mimeType: imagemSelecionada.mimeType }
+                : null;
+
+            adicionarMensagem(texto || 'Imagem enviada', 'user', false, imagemSelecionada?.dataUrl);
+            input.value = '';
+            ajustarAlturaCaixa();
+            limparImagemSelecionada();
+
+            input.disabled = true;
+            btnEnviar.disabled = true;
+
+            const indicador = adicionarMensagem('Analisando solicitação...', 'bot', true);
+
+            try {
+                const res = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mensagem: texto, imagem: payloadImagem, sessionId }),
+                });
+                const dados = await res.json();
+                indicador.remove();
+
+                if (dados.resposta) {
+                    adicionarMensagem(dados.resposta, 'bot');
+                    await carregarChamados();
+                } else {
+                    adicionarMensagem(dados.erro || 'Erro desconhecido.', 'bot');
+                }
+            } catch (err) {
+                indicador.remove();
+                adicionarMensagem('Erro de conexão com o servidor.', 'bot');
+            } finally {
+                input.disabled = false;
+                btnEnviar.disabled = false;
+                input.focus();
+            }
+        });
+
+        btnLimpar.addEventListener('click', async () => {
+            await fetch('/reset', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sessionId }),
+            });
+            caixaMensagens.innerHTML = '<div class="msg bot">Atendimento reiniciado. Como posso ajudar?</div>';
+        });
+
+        btnAtualizar.addEventListener('click', carregarChamados);
+        carregarChamados();
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js');
+        }
+    </script>
+</body>
+
+</html>
