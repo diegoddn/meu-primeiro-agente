@@ -42,7 +42,7 @@ export function App() {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    const novaAltura = Math.max(48, Math.min(el.scrollHeight, 140));
+    const novaAltura = Math.max(50, Math.min(el.scrollHeight, 140));
     el.style.height = `${novaAltura}px`;
     el.style.overflowY = el.scrollHeight > 140 ? 'auto' : 'hidden';
   }
@@ -97,7 +97,7 @@ export function App() {
     setImagemAnexada(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (textareaRef.current) {
-      textareaRef.current.style.height = '48px';
+      textareaRef.current.style.height = '50px';
       textareaRef.current.style.overflowY = 'hidden';
     }
 
@@ -232,7 +232,7 @@ export function App() {
           <textarea
             ref={textareaRef}
             rows={1}
-            placeholder="Digite sua mensagem..."
+            placeholder="Mensagem..."
             value={textoInput}
             disabled={enviando}
             onChange={(e) => {
