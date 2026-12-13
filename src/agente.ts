@@ -1,16 +1,46 @@
 import 'dotenv/config';
-import * as readline from 'node:readline/promises';
-import { stdin as input, stdout as output } from 'node:process';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, Type, type Content, type FunctionDeclaration, type Part } from '@google/genai';
 import db from './database.js';
 
 const ai = new GoogleGenAI();
 
+export interface ImagemPayload {
+  data: string;
+  mimeType: string;
+}
+
+export interface Chamado {
+  id?: number;
+  protocolo: string;
+  cliente: string;
+  categoria: string;
+  prioridade: string;
+  descricao: string;
+  status: 'Aberto' | 'Em Andamento' | 'Resolvido';
+  criado_em: string;
+}
+
+interface RegistrarChamadoArgs {
+  cliente: string;
+  categoria: string;
+  prioridade?: string;
+  descricao: string;
+}
+
+interface ConsultarChamadoArgs {
+  protocolo: string;
+}
+
+interface AtualizarStatusArgs {
+  protocolo: string;
+  status: 'Aberto' | 'Em Andamento' | 'Resolvido';
+}
+
 // ============================================================================
-// CAMADA 1: FERRAMENTAS DE SUPORTE TÉCNICO (SQLite)
+// FERRAMENTAS DE SUPORTE TÉCNICO (SQLite)
 // ============================================================================
 
-function registrarChamado({ cliente, categoria, prioridade = 'Média', descricao }) {
+function registrarChamado({ cliente, categoria, prioridade = 'Média', descricao }: RegistrarChamadoArgs) {
   const protocolo = `SUP-${Math.floor(1000 + Math.random() * 9000)}`;
   const criadoEm = new Date().toLocaleString('pt-BR');
 
@@ -23,13 +53,13 @@ function registrarChamado({ cliente, categoria, prioridade = 'Média', descricao
 
   return {
     sucesso: true,
-    chamado: { protocolo, cliente, categoria, prioridade, descricao, status: 'Aberto', criadoEm },
+    chamado: { protocolo, cliente, categoria, prioridade, descricao, status: 'Aberto', criado_em: criadoEm },
   };
 }
 
-function consultarChamado({ protocolo }) {
+function consultarChamado({ protocolo }: ConsultarChamadoArgs) {
   const stmt = db.prepare('SELECT * FROM chamados WHERE protocolo = ?');
-  const chamado = stmt.get(protocolo.toUpperCase().trim());
+  const chamado = stmt.get(protocolo.toUpperCase().trim()) as Chamado | undefined;
 
   if (!chamado) {
     return { encontrado: false, mensagem: `Protocolo ${protocolo} não localizado no sistema.` };
@@ -38,7 +68,7 @@ function consultarChamado({ protocolo }) {
   return { encontrado: true, chamado };
 }
 
-function atualizarStatusChamado({ protocolo, status }) {
+function atualizarStatusChamado({ protocolo, status }: AtualizarStatusArgs) {
   const code = protocolo.toUpperCase().trim();
   const statusPermitidos = ['Aberto', 'Em Andamento', 'Resolvido'];
 
@@ -55,17 +85,17 @@ function atualizarStatusChamado({ protocolo, status }) {
   return { sucesso: true, protocolo: code, novoStatus: status };
 }
 
-const funcoesDisponiveis = {
+const funcoesDisponiveis: Record<string, (args: any) => Record<string, unknown>> = {
   registrarChamado,
   consultarChamado,
   atualizarStatusChamado,
 };
 
 // ============================================================================
-// CAMADA 2: DECLARAÇÃO DAS FERRAMENTAS PARA O GEMINI
+// DECLARAÇÃO DAS FERRAMENTAS PARA O GEMINI
 // ============================================================================
 
-const declaracoesFerramentas = [
+const declaracoesFerramentas: FunctionDeclaration[] = [
   {
     name: 'registrarChamado',
     description: 'Abre um novo chamado técnico no banco de dados e gera um número de protocolo.',
@@ -79,7 +109,7 @@ const declaracoesFerramentas = [
         },
         prioridade: {
           type: Type.STRING,
-          description: 'Nível de urgência: Baixa, Média ou Alta (inferido conforme o impacto relatado).',
+          description: 'Nível de urgência: Baixa, Média ou Alta.',
         },
         descricao: { type: Type.STRING, description: 'Resumo técnico claro do problema relatado.' },
       },
@@ -92,10 +122,7 @@ const declaracoesFerramentas = [
     parameters: {
       type: Type.OBJECT,
       properties: {
-        protocolo: {
-          type: Type.STRING,
-          description: 'Código do protocolo no formato SUP-XXXX.',
-        },
+        protocolo: { type: Type.STRING, description: 'Código do protocolo no formato SUP-XXXX.' },
       },
       required: ['protocolo'],
     },
@@ -118,20 +145,23 @@ const declaracoesFerramentas = [
 ];
 
 // ============================================================================
-// CAMADA 3: MOTOR DO AGENTE
+// MOTOR DO AGENTE
 // ============================================================================
 
 const instrucaoSistema = `
 Você é um Analista de Suporte Técnico (Service Desk N1) cordial, objetivo e eficiente.
-- Seu papel é diagnosticar problemas básicos, registrar chamados técnicos, consultar protocolos e atualizar o status de atendimentos.
+- Seu papel é diagnosticar problemas básicos (inclusive analisando prints de erro), registrar chamados técnicos, consultar protocolos e atualizar o status de atendimentos.
 - Antes de chamar registrarChamado, garanta que você possui o nome completo do solicitante, a categoria (Hardware, Rede, Software ou Acesso) e uma descrição clara do problema. Defina a prioridade (Baixa, Média ou Alta) com base na urgência relatada.
 - Nunca invente números de protocolo ou status; utilize sempre as ferramentas disponíveis.
 - Responda sempre em português do Brasil.
 `;
 
-export async function executarTurnoAgente(mensagemUsuario, historico, imagem = null) {
-  // Monta as partes da mensagem (texto e, opcionalmente, a imagem em Base64)
-  const partesUsuario = [];
+export async function executarTurnoAgente(
+  mensagemUsuario: string,
+  historico: Content[],
+  imagem: ImagemPayload | null = null
+): Promise<string> {
+  const partesUsuario: Part[] = [];
 
   if (mensagemUsuario && mensagemUsuario.trim()) {
     partesUsuario.push({ text: mensagemUsuario });
@@ -162,25 +192,28 @@ export async function executarTurnoAgente(mensagemUsuario, historico, imagem = n
       },
     });
 
-    const conteudoModelo = resposta.candidates[0].content;
-    historico.push(conteudoModelo);
+    const conteudoModelo = resposta.candidates?.[0]?.content;
+    if (conteudoModelo) {
+      historico.push(conteudoModelo);
+    }
 
     const chamadas = resposta.functionCalls;
     if (!chamadas || chamadas.length === 0) {
-      return resposta.text;
+      return resposta.text ?? 'Não foi possível gerar uma resposta.';
     }
 
-    const respostasDasFuncoes = [];
+    const respostasDasFuncoes: Part[] = [];
     for (const chamada of chamadas) {
-      console.log(`[SQLite Suporte] Executando ${chamada.name}:`, chamada.args);
-      const funcaoAlvo = funcoesDisponiveis[chamada.name];
+      const nomeFuncao = chamada.name ?? '';
+      console.log(`[SQLite Suporte] Executando ${nomeFuncao}:`, chamada.args);
+      const funcaoAlvo = funcoesDisponiveis[nomeFuncao];
       const resultado = funcaoAlvo
         ? funcaoAlvo(chamada.args)
-        : { erro: `Ferramenta ${chamada.name} não encontrada.` };
+        : { erro: `Ferramenta ${nomeFuncao} não encontrada.` };
 
       respostasDasFuncoes.push({
         functionResponse: {
-          name: chamada.name,
+          name: nomeFuncao,
           response: resultado,
         },
       });
@@ -191,24 +224,4 @@ export async function executarTurnoAgente(mensagemUsuario, historico, imagem = n
       parts: respostasDasFuncoes,
     });
   }
-}
-
-if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('agente.js')) {
-  const rl = readline.createInterface({ input, output });
-  const historicoSessao = [];
-  console.log('=== Agente de Suporte Técnico Iniciado (digite "sair" para encerrar) ===\n');
-
-  while (true) {
-    const pergunta = await rl.question('Você: ');
-    if (pergunta.trim().toLowerCase() === 'sair') break;
-    if (!pergunta.trim()) continue;
-
-    try {
-      const resposta = await executarTurnoAgente(pergunta, historicoSessao);
-      console.log(`\nAgente: ${resposta}\n`);
-    } catch (erro) {
-      console.error('\nErro:', erro.message);
-    }
-  }
-  rl.close();
 }

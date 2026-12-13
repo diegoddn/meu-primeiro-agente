@@ -1,3 +1,5 @@
 .env
 suporte.db
 node_modules
+dist/
+public/
