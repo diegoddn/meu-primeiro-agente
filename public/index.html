@@ -26,9 +26,14 @@
             padding: 16px;
         }
 
+        /* Abas de navegação (ocultas no desktop, visíveis no mobile) */
+        .mobile-tabs {
+            display: none;
+        }
+
         .app-layout {
             display: flex;
-            gap: 16px;
+            gap: 20px;
             width: 100%;
             max-width: 1150px;
             height: 92vh;
@@ -38,7 +43,7 @@
         .chat-container {
             flex: 1.2;
             background: #1e293b;
-            border-radius: 12px;
+            border-radius: 14px;
             display: flex;
             flex-direction: column;
             overflow: hidden;
@@ -53,6 +58,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-shrink: 0;
         }
 
         header h1 {
@@ -64,8 +70,8 @@
             background: #334155;
             color: #e2e8f0;
             border: none;
-            padding: 6px 12px;
-            border-radius: 6px;
+            padding: 8px 14px;
+            border-radius: 8px;
             cursor: pointer;
             font-size: 0.85rem;
         }
@@ -80,30 +86,31 @@
             overflow-y: auto;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 14px;
         }
 
         .msg {
-            max-width: 82%;
-            padding: 12px 16px;
-            border-radius: 12px;
+            max-width: 85%;
+            padding: 13px 16px;
+            border-radius: 14px;
             line-height: 1.5;
             font-size: 0.95rem;
             white-space: pre-line;
+            word-wrap: break-word;
         }
 
         .msg.user {
             background: #0284c7;
             color: #fff;
             align-self: flex-end;
-            border-bottom-right-radius: 2px;
+            border-bottom-right-radius: 4px;
         }
 
         .msg.bot {
             background: #334155;
             color: #f1f5f9;
             align-self: flex-start;
-            border-bottom-left-radius: 2px;
+            border-bottom-left-radius: 4px;
         }
 
         .msg.typing {
@@ -123,16 +130,17 @@
         /* Área de Pré-visualização de Imagem */
         #preview-container {
             display: none;
-            padding: 10px 14px 0;
+            padding: 12px 16px 0;
             background: #0f172a;
             border-top: 1px solid #334155;
             align-items: center;
             gap: 10px;
+            flex-shrink: 0;
         }
 
         #preview-img {
-            height: 60px;
-            border-radius: 6px;
+            height: 64px;
+            border-radius: 8px;
             border: 1px solid #38bdf8;
         }
 
@@ -141,30 +149,32 @@
             color: #fff;
             border: none;
             border-radius: 50%;
-            width: 24px;
-            height: 24px;
+            width: 26px;
+            height: 26px;
             cursor: pointer;
             font-weight: bold;
         }
 
-        /* Formulário */
+        /* Formulário e Caixa de Texto */
         form {
             display: flex;
             align-items: flex-end;
-            padding: 14px;
+            padding: 14px 16px;
             background: #0f172a;
-            gap: 8px;
+            border-top: 1px solid #334155;
+            gap: 10px;
+            flex-shrink: 0;
         }
 
         #btn-anexar {
             background: #334155;
             color: #e2e8f0;
             border: none;
-            height: 46px;
-            width: 46px;
-            border-radius: 8px;
+            height: 48px;
+            width: 48px;
+            border-radius: 10px;
             cursor: pointer;
-            font-size: 1.2rem;
+            font-size: 1.25rem;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -177,8 +187,8 @@
 
         textarea {
             flex: 1;
-            padding: 12px 16px;
-            border-radius: 8px;
+            padding: 12px 14px;
+            border-radius: 10px;
             border: 1px solid #334155;
             background: #1e293b;
             color: #fff;
@@ -187,7 +197,7 @@
             font-family: inherit;
             line-height: 1.4;
             resize: none;
-            min-height: 46px;
+            min-height: 48px;
             max-height: 140px;
             overflow-y: hidden;
         }
@@ -201,11 +211,12 @@
             color: #0f172a;
             font-weight: bold;
             border: none;
-            height: 46px;
-            padding: 0 20px;
-            border-radius: 8px;
+            height: 48px;
+            padding: 0 18px;
+            border-radius: 10px;
             cursor: pointer;
             flex-shrink: 0;
+            font-size: 0.95rem;
         }
 
         button[type="submit"]:hover {
@@ -221,7 +232,7 @@
         .painel-db {
             flex: 1;
             background: #1e293b;
-            border-radius: 12px;
+            border-radius: 14px;
             display: flex;
             flex-direction: column;
             overflow: hidden;
@@ -231,31 +242,34 @@
 
         .resumo-status {
             display: flex;
-            gap: 8px;
-            padding: 12px 16px;
+            gap: 10px;
+            padding: 14px 16px;
             background: #0f172a;
             border-bottom: 1px solid #334155;
+            flex-shrink: 0;
         }
 
         .stat-box {
             flex: 1;
             background: #1e293b;
-            padding: 8px;
-            border-radius: 8px;
+            padding: 10px 6px;
+            border-radius: 10px;
             text-align: center;
             border: 1px solid #334155;
         }
 
         .stat-box strong {
             display: block;
-            font-size: 1.1rem;
+            font-size: 1.15rem;
             color: #38bdf8;
+            margin-bottom: 2px;
         }
 
         .stat-box span {
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             color: #94a3b8;
             text-transform: uppercase;
+            letter-spacing: 0.03em;
         }
 
         .painel-conteudo {
@@ -268,10 +282,10 @@
             background: #0f172a;
             border: 1px solid #334155;
             border-left: 4px solid #38bdf8;
-            border-radius: 8px;
-            padding: 12px;
+            border-radius: 10px;
+            padding: 14px;
             margin-bottom: 12px;
-            font-size: 0.88rem;
+            font-size: 0.9rem;
         }
 
         .card-chamado.resolvido {
@@ -287,22 +301,25 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 6px;
+            margin-bottom: 8px;
             font-weight: bold;
             color: #38bdf8;
+            gap: 8px;
         }
 
         .badge {
-            padding: 2px 8px;
+            padding: 3px 9px;
             border-radius: 99px;
             font-size: 0.75rem;
             background: #334155;
             color: #e2e8f0;
+            white-space: nowrap;
         }
 
         .card-chamado p {
             color: #cbd5e1;
-            margin-bottom: 4px;
+            margin-bottom: 6px;
+            line-height: 1.4;
         }
 
         .card-chamado small {
@@ -310,26 +327,100 @@
             font-size: 0.78rem;
         }
 
+        /* =====================================================================
+       AJUSTES EXCLUSIVOS PARA CELULAR (Telas até 850px)
+       ===================================================================== */
         @media (max-width: 850px) {
             body {
-                padding: 8px;
-                align-items: flex-start;
+                padding: 12px;
+                align-items: stretch;
+                height: 100dvh;
+                overflow: hidden;
             }
 
             .app-layout {
                 flex-direction: column;
-                height: auto;
+                height: 100%;
+                gap: 12px;
             }
 
-            .chat-container {
-                height: 75dvh;
+            /* Barra de abas estilo App no topo */
+            .mobile-tabs {
+                display: flex;
+                background: #1e293b;
+                padding: 5px;
+                border-radius: 12px;
+                border: 1px solid #334155;
+                gap: 6px;
+                flex-shrink: 0;
+            }
+
+            .tab-btn {
+                flex: 1;
+                background: transparent;
+                color: #94a3b8;
+                border: none;
+                padding: 10px;
+                border-radius: 8px;
+                font-weight: 600;
+                font-size: 0.9rem;
+                cursor: pointer;
+                transition: 0.2s;
+            }
+
+            .tab-btn.active {
+                background: #0284c7;
+                color: #fff;
+            }
+
+            /* Exibe apenas a aba selecionada ocupando a tela toda com respiro */
+            .chat-container,
+            .painel-db {
+                flex: 1;
+                height: auto;
+                min-height: 0;
+            }
+
+            .painel-db {
+                display: none;
+            }
+
+            .app-layout.mostrar-fila .chat-container {
+                display: none;
+            }
+
+            .app-layout.mostrar-fila .painel-db {
+                display: flex;
+            }
+
+            /* Melhora o espaço da caixa de texto no mobile */
+            form {
+                padding: 12px;
+                gap: 8px;
+            }
+
+            textarea {
+                min-height: 50px;
+                padding: 13px 12px;
+            }
+
+            #btn-anexar,
+            button[type="submit"] {
+                height: 50px;
             }
         }
     </style>
 </head>
 
 <body>
-    <div class="app-layout">
+    <div class="app-layout" id="app-layout">
+        <!-- Navegação por Abas no Celular -->
+        <div class="mobile-tabs">
+            <button type="button" class="tab-btn active" id="tab-chat">💬 Atendimento IA</button>
+            <button type="button" class="tab-btn" id="tab-fila">📋 Chamados (<span
+                    id="badge-total-mobile">0</span>)</button>
+        </div>
+
         <!-- Lado Esquerdo: Chat -->
         <div class="chat-container">
             <header>
@@ -338,10 +429,10 @@
             </header>
 
             <div id="mensagens">
-                <div class="msg bot">Olá! Sou o assistente de Suporte Técnico. Você pode descrever o problema ou anexar/colar um print do erro que eu analiso e abro o chamado técnico para você.</div>
+                <div class="msg bot">Olá! Sou o assistente de Suporte Técnico. Você pode descrever o problema ou
+                    anexar/colar um print do erro que eu analiso e abro o chamado técnico para você.</div>
             </div>
 
-            <!-- Preview da imagem anexada antes de enviar -->
             <div id="preview-container">
                 <img id="preview-img" src="" alt="Prévia do erro" />
                 <button id="btn-remover-img" type="button" title="Remover imagem">×</button>
@@ -350,7 +441,7 @@
             <form id="form-chat">
                 <input type="file" id="input-arquivo" accept="image/*" hidden />
                 <button type="button" id="btn-anexar" title="Anexar print ou foto do erro">📎</button>
-                <textarea id="input-msg" rows="1" placeholder="Digite sua mensagem ou cole um print..."></textarea>
+                <textarea id="input-msg" rows="1" placeholder="Digite sua mensagem..."></textarea>
                 <button type="submit" id="btn-enviar">Enviar</button>
             </form>
         </div>
@@ -358,14 +449,14 @@
         <!-- Lado Direito: Fila de Tickets SQLite -->
         <div class="painel-db">
             <header>
-                <h1>Fila de Chamados (suporte.db)</h1>
+                <h1>Fila de Chamados</h1>
                 <button id="btn-atualizar" type="button">Atualizar</button>
             </header>
 
             <div class="resumo-status">
                 <div class="stat-box"><strong id="count-abertos">0</strong><span>Abertos</span></div>
-                <div class="stat-box"><strong id="count-andamento" style="color: #f59e0b;">0</strong><span>Em
-                        Andamento</span></div>
+                <div class="stat-box"><strong id="count-andamento"
+                        style="color: #f59e0b;">0</strong><span>Andamento</span></div>
                 <div class="stat-box"><strong id="count-resolvidos"
                         style="color: #10b981;">0</strong><span>Resolvidos</span></div>
             </div>
@@ -377,6 +468,10 @@
     </div>
 
     <script>
+        const appLayout = document.getElementById('app-layout');
+        const tabChat = document.getElementById('tab-chat');
+        const tabFila = document.getElementById('tab-fila');
+
         const form = document.getElementById('form-chat');
         const input = document.getElementById('input-msg');
         const caixaMensagens = document.getElementById('mensagens');
@@ -391,11 +486,25 @@
         const btnRemoverImg = document.getElementById('btn-remover-img');
 
         const sessionId = 'sessao-' + Math.random().toString(36).substring(2, 9);
-        let imagemSelecionada = null; // { data: base64SemPrefixo, mimeType: 'image/png', dataUrl: completo }
+        let imagemSelecionada = null;
+
+        // Alternância de abas no celular
+        tabChat.addEventListener('click', () => {
+            appLayout.classList.remove('mostrar-fila');
+            tabChat.classList.add('active');
+            tabFila.classList.remove('active');
+        });
+
+        tabFila.addEventListener('click', () => {
+            appLayout.classList.add('mostrar-fila');
+            tabFila.classList.add('active');
+            tabChat.classList.remove('active');
+            carregarChamados();
+        });
 
         function ajustarAlturaCaixa() {
-            input.style.height = '46px';
-            const novaAltura = Math.min(input.scrollHeight, 140);
+            input.style.height = 'auto';
+            const novaAltura = Math.max(50, Math.min(input.scrollHeight, 140));
             input.style.height = novaAltura + 'px';
             input.style.overflowY = input.scrollHeight > 140 ? 'auto' : 'hidden';
         }
@@ -409,7 +518,6 @@
             }
         });
 
-        // Processa arquivo de imagem selecionado ou colado
         function carregarImagem(arquivo) {
             if (!arquivo || !arquivo.type.startsWith('image/')) return;
             const leitor = new FileReader();
@@ -434,7 +542,6 @@
         inputArquivo.addEventListener('change', (e) => carregarImagem(e.target.files[0]));
         btnRemoverImg.addEventListener('click', limparImagemSelecionada);
 
-        // Permite colar prints diretamente da área de transferência (Ctrl + V)
         input.addEventListener('paste', (e) => {
             const itens = e.clipboardData?.items;
             if (!itens) return;
@@ -468,6 +575,7 @@
                 document.getElementById('count-abertos').textContent = chamados.filter(c => c.status === 'Aberto').length;
                 document.getElementById('count-andamento').textContent = chamados.filter(c => c.status === 'Em Andamento').length;
                 document.getElementById('count-resolvidos').textContent = chamados.filter(c => c.status === 'Resolvido').length;
+                document.getElementById('badge-total-mobile').textContent = chamados.length;
 
                 const listaChamados = document.getElementById('lista-chamados');
                 if (chamados.length === 0) {
