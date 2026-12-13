@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { GoogleGenAI, Type, type Content, type FunctionDeclaration, type Part } from '@google/genai';
 import db from './database.js';
 
-const ai = new GoogleGenAI();
+const ai = new GoogleGenAI({});
 
 export interface ImagemPayload {
   data: string;
