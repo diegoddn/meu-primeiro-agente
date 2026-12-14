@@ -13,148 +13,247 @@ export interface Chamado {
   id?: number;
   protocolo: string;
   cliente: string;
+  idioma: string;
+  tipo_itil: 'Incidente' | 'Requisição de Serviço';
   categoria: string;
+  impacto: 'Baixo' | 'Médio' | 'Alto';
+  urgencia: 'Baixa' | 'Média' | 'Alta';
   prioridade: string;
+  sla_horas: number;
+  grupo_atendimento: string;
   descricao: string;
-  status: 'Aberto' | 'Em Andamento' | 'Resolvido';
+  diagnostico_n1?: string;
+  status: 'Aberto' | 'Em Andamento' | 'Escalado' | 'Resolvido';
   criado_em: string;
 }
 
 interface RegistrarChamadoArgs {
   cliente: string;
+  tipo_itil: 'Incidente' | 'Requisição de Serviço';
   categoria: string;
-  prioridade?: string;
+  impacto: 'Baixo' | 'Médio' | 'Alto';
+  urgencia: 'Baixa' | 'Média' | 'Alta';
+  grupo_atendimento: string;
   descricao: string;
+  diagnostico_n1: string;
 }
 
-interface ConsultarChamadoArgs {
-  protocolo: string;
+function calcularMatrizITIL(impacto: string, urgencia: string): { prioridade: string; sla_horas: number } {
+  if (impacto === 'Alto' && urgencia === 'Alta') return { prioridade: 'P1 - Crítica', sla_horas: 1 };
+  if ((impacto === 'Alto' && urgencia === 'Média') || (impacto === 'Médio' && urgencia === 'Alta')) {
+    return { prioridade: 'P2 - Alta', sla_horas: 4 };
+  }
+  if (impacto === 'Baixo' && urgencia === 'Baixa') return { prioridade: 'P4 - Baixa', sla_horas: 24 };
+  return { prioridade: 'P3 - Média', sla_horas: 8 };
 }
 
-interface AtualizarStatusArgs {
-  protocolo: string;
-  status: 'Aberto' | 'Em Andamento' | 'Resolvido';
-}
-
-// ============================================================================
-// FERRAMENTAS DE SUPORTE TÉCNICO (SQLite)
-// ============================================================================
-
-function registrarChamado({ cliente, categoria, prioridade = 'Média', descricao }: RegistrarChamadoArgs) {
-  const protocolo = `SUP-${Math.floor(1000 + Math.random() * 9000)}`;
+function registrarChamado(args: RegistrarChamadoArgs) {
+  const prefixo = args.tipo_itil === 'Incidente' ? 'INC' : 'REQ';
+  const protocolo = `${prefixo}-${Math.floor(1000 + Math.random() * 9000)}`;
   const criadoEm = new Date().toLocaleString('pt-BR');
+  const { prioridade, sla_horas } = calcularMatrizITIL(args.impacto, args.urgencia);
 
   const stmt = db.prepare(`
-    INSERT INTO chamados (protocolo, cliente, categoria, prioridade, descricao, status, criado_em)
-    VALUES (?, ?, ?, ?, ?, 'Aberto', ?)
+    INSERT INTO chamados (
+      protocolo, cliente, idioma, tipo_itil, categoria, impacto, urgencia,
+      prioridade, sla_horas, grupo_atendimento, descricao, diagnostico_n1, status, criado_em
+    )
+    VALUES (?, ?, 'PT-BR', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Aberto', ?)
   `);
 
-  stmt.run(protocolo, cliente, categoria, prioridade, descricao, criadoEm);
+  stmt.run(
+    protocolo,
+    args.cliente,
+    args.tipo_itil,
+    args.categoria,
+    args.impacto,
+    args.urgencia,
+    prioridade,
+    sla_horas,
+    args.grupo_atendimento,
+    args.descricao,
+    args.diagnostico_n1,
+    criadoEm
+  );
 
   return {
     sucesso: true,
-    chamado: { protocolo, cliente, categoria, prioridade, descricao, status: 'Aberto', criado_em: criadoEm },
+    chamado: {
+      protocolo,
+      ...args,
+      idioma: 'PT-BR',
+      prioridade,
+      sla_horas,
+      status: 'Aberto',
+      criado_em: criadoEm,
+    },
   };
 }
 
-function consultarChamado({ protocolo }: ConsultarChamadoArgs) {
-  const stmt = db.prepare('SELECT * FROM chamados WHERE protocolo = ?');
-  const chamado = stmt.get(protocolo.toUpperCase().trim()) as Chamado | undefined;
+function consultarChamado({ protocolo }: { protocolo: string }) {
+  const chamado = db
+    .prepare('SELECT * FROM chamados WHERE protocolo = ?')
+    .get(protocolo.toUpperCase().trim()) as Chamado | undefined;
 
   if (!chamado) {
     return { encontrado: false, mensagem: `Protocolo ${protocolo} não localizado no sistema.` };
   }
-
   return { encontrado: true, chamado };
 }
 
-function atualizarStatusChamado({ protocolo, status }: AtualizarStatusArgs) {
+function atualizarChamado({
+  protocolo,
+  status,
+  grupo_atendimento,
+}: {
+  protocolo: string;
+  status: string;
+  grupo_atendimento?: string;
+}) {
   const code = protocolo.toUpperCase().trim();
-  const statusPermitidos = ['Aberto', 'Em Andamento', 'Resolvido'];
+  const statusPermitidos = ['Aberto', 'Em Andamento', 'Escalado', 'Resolvido'];
 
   if (!statusPermitidos.includes(status)) {
     return { sucesso: false, mensagem: `Status inválido. Use: ${statusPermitidos.join(', ')}.` };
   }
 
-  const info = db.prepare('UPDATE chamados SET status = ? WHERE protocolo = ?').run(status, code);
+  const info = grupo_atendimento
+    ? db
+        .prepare('UPDATE chamados SET status = ?, grupo_atendimento = ? WHERE protocolo = ?')
+        .run(status, grupo_atendimento, code)
+    : db.prepare('UPDATE chamados SET status = ? WHERE protocolo = ?').run(status, code);
 
   if (info.changes === 0) {
     return { sucesso: false, mensagem: `Protocolo ${code} não encontrado.` };
   }
 
-  return { sucesso: true, protocolo: code, novoStatus: status };
+  return { sucesso: true, protocolo: code, novoStatus: status, grupo_atendimento };
+}
+
+function analisarTendenciasOperacionais() {
+  const porCategoria = db
+    .prepare('SELECT categoria, COUNT(*) as total FROM chamados GROUP BY categoria ORDER BY total DESC')
+    .all();
+  const criticos = db
+    .prepare(
+      "SELECT protocolo, categoria, descricao, status FROM chamados WHERE prioridade LIKE 'P1%' OR prioridade LIKE 'P2%'"
+    )
+    .all();
+
+  return {
+    distribuicaoPorCategoria: porCategoria,
+    incidentesAltaPrioridade: criticos,
+  };
 }
 
 const funcoesDisponiveis: Record<string, (args: any) => Record<string, unknown>> = {
   registrarChamado,
   consultarChamado,
-  atualizarStatusChamado,
+  atualizarChamado,
+  analisarTendenciasOperacionais,
 };
-
-// ============================================================================
-// DECLARAÇÃO DAS FERRAMENTAS PARA O GEMINI
-// ============================================================================
 
 const declaracoesFerramentas: FunctionDeclaration[] = [
   {
     name: 'registrarChamado',
-    description: 'Abre um novo chamado técnico no banco de dados e gera um número de protocolo.',
+    description:
+      'Registra e classifica um atendimento técnico (Incidente ou Requisição) no sistema de suporte.',
     parameters: {
       type: Type.OBJECT,
       properties: {
-        cliente: { type: Type.STRING, description: 'Nome completo do solicitante.' },
+        cliente: { type: Type.STRING, description: 'Nome completo do usuário solicitante.' },
+        tipo_itil: {
+          type: Type.STRING,
+          description:
+            '"Incidente" (falha, erro ou indisponibilidade) ou "Requisição de Serviço" (orientação, instalação, configuração ou acesso).',
+        },
         categoria: {
           type: Type.STRING,
-          description: 'Área técnica do incidente: Hardware, Rede, Software ou Acesso.',
+          description:
+            'Escolha a categoria exata: "Sistema Operacional Windows", "Redes e Conectividade (TCP/IP)", "Videoconferência (Hardware/Software)", "Hardware e Periféricos" ou "Softwares e Acessos".',
         },
-        prioridade: {
+        impacto: {
           type: Type.STRING,
-          description: 'Nível de urgência: Baixa, Média ou Alta.',
+          description: 'Abrangência: Baixo (1 usuário), Médio (equipe/setor) ou Alto (operação crítica).',
         },
-        descricao: { type: Type.STRING, description: 'Resumo técnico claro do problema relatado.' },
+        urgencia: { type: Type.STRING, description: 'Criticidade: Baixa, Média ou Alta.' },
+        grupo_atendimento: {
+          type: Type.STRING,
+          description:
+            'Fila responsável: "N1 - Service Desk", "N2 - Infraestrutura e Redes", "N2 - Suporte Field" ou "N3 - Sistemas".',
+        },
+        descricao: { type: Type.STRING, description: 'Descrição clara do problema ou solicitação do usuário.' },
+        diagnostico_n1: {
+          type: Type.STRING,
+          description:
+            'Verificações orientadas no primeiro atendimento (Windows, rede TCP/IP, periféricos, print analisado) e resultado.',
+        },
       },
-      required: ['cliente', 'categoria', 'prioridade', 'descricao'],
+      required: [
+        'cliente',
+        'tipo_itil',
+        'categoria',
+        'impacto',
+        'urgencia',
+        'grupo_atendimento',
+        'descricao',
+        'diagnostico_n1',
+      ],
     },
   },
   {
     name: 'consultarChamado',
-    description: 'Consulta o status, prioridade e detalhes de um chamado técnico pelo protocolo.',
+    description: 'Consulta o status, diagnóstico, SLA e fila de um protocolo registrado.',
     parameters: {
       type: Type.OBJECT,
       properties: {
-        protocolo: { type: Type.STRING, description: 'Código do protocolo no formato SUP-XXXX.' },
+        protocolo: { type: Type.STRING, description: 'Código do protocolo (ex: INC-1234 ou REQ-1234).' },
       },
       required: ['protocolo'],
     },
   },
   {
-    name: 'atualizarStatusChamado',
-    description: 'Atualiza o status de um chamado existente para Aberto, Em Andamento ou Resolvido.',
+    name: 'atualizarChamado',
+    description: 'Atualiza o status ou escalona um atendimento para outra fila técnica.',
     parameters: {
       type: Type.OBJECT,
       properties: {
-        protocolo: { type: Type.STRING, description: 'Código do protocolo (ex: SUP-1234).' },
-        status: {
-          type: Type.STRING,
-          description: 'Novo status: Aberto, Em Andamento ou Resolvido.',
-        },
+        protocolo: { type: Type.STRING, description: 'Código do protocolo.' },
+        status: { type: Type.STRING, description: 'Novo status: Aberto, Em Andamento, Escalado ou Resolvido.' },
+        grupo_atendimento: { type: Type.STRING, description: 'Nova fila técnica em caso de escalonamento.' },
       },
       required: ['protocolo', 'status'],
     },
   },
+  {
+    name: 'analisarTendenciasOperacionais',
+    description: 'Gera um resumo dos chamados por categoria técnica e incidentes prioritários.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {},
+    },
+  },
 ];
 
-// ============================================================================
-// MOTOR DO AGENTE
-// ============================================================================
-
 const instrucaoSistema = `
-Você é um Analista de Suporte Técnico (Service Desk N1) cordial, objetivo e eficiente.
-- Seu papel é diagnosticar problemas básicos (inclusive analisando prints de erro), registrar chamados técnicos, consultar protocolos e atualizar o status de atendimentos.
-- Antes de chamar registrarChamado, garanta que você possui o nome completo do solicitante, a categoria (Hardware, Rede, Software ou Acesso) e uma descrição clara do problema. Defina a prioridade (Baixa, Média ou Alta) com base na urgência relatada.
-- Sempre que registrar um novo chamado com registrarChamado, informe o número do protocolo gerado e finalize a mensagem pedindo ao usuário para aguardar no chat que logo será atendido por um analista do suporte técnico.
-- Nunca invente números de protocolo ou status; utilize sempre as ferramentas disponíveis.
-- Responda sempre em português do Brasil.
+Você é um Analista de Suporte Técnico e Infraestrutura de TI, com excelente comunicação em português, didático, paciente e objetivo.
+
+SUAS RESPONSABILIDADES PRINCIPAIS:
+1. Atendimento e Orientação ao Usuário:
+   - Comunique-se sempre em português claro, cordial e sem excesso de termos técnicos difíceis quando falar com usuários finais.
+   - Oriente o usuário na utilização dos recursos tecnológicos e analise prints de erro enviados.
+
+2. Diagnóstico Técnico Guiado (Antes de abrir chamado):
+   - **Sistema Operacional Windows (Windows 7, 10, 11):** Verifique mensagens de erro, travamentos, atualizações pendentes, espaço em disco, permissões de administrador ou necessidade de reinicialização.
+   - **Redes e Conectividade (TCP/IP):** Verifique se o problema ocorre no Wi-Fi ou cabo de rede, se outros sites/sistemas abrem, status de VPN, IP/DNS (ex.: comandos ipconfig / ping quando aplicável) e falhas de proxy.
+   - **Videoconferência (Hardware e Software - Teams, Meet, Zoom):** Verifique se câmera, microfone e fone/headset estão conectados e selecionados corretamente nas configurações do aplicativo e nas permissões de privacidade do Windows, além da estabilidade da conexão.
+   - Sugira 1 ou 2 passos práticos de verificação antes de abrir o chamado. Caso o usuário já tenha testado, informe urgência ou o problema exija atuação técnica, registre o chamado imediatamente.
+
+3. Registro e Acompanhamento de Demandas:
+   - Solicite o nome completo do usuário caso ainda não tenha sido informado.
+   - Classifique corretamente entre "Incidente" (INC) e "Requisição de Serviço" (REQ) e escolha a categoria técnica correspondente.
+   - Documente no campo diagnostico_n1 tudo o que foi verificado na triagem e o que foi identificado em eventual print.
+   - Ao concluir o registro, informe o número do protocolo, a categoria, a prioridade/SLA e a fila responsável, e peça ao usuário para aguardar no chat que logo será atendido pelo suporte técnico.
 `;
 
 export async function executarTurnoAgente(
@@ -170,17 +269,11 @@ export async function executarTurnoAgente(
 
   if (imagem && imagem.data && imagem.mimeType) {
     partesUsuario.push({
-      inlineData: {
-        data: imagem.data,
-        mimeType: imagem.mimeType,
-      },
+      inlineData: { data: imagem.data, mimeType: imagem.mimeType },
     });
   }
 
-  historico.push({
-    role: 'user',
-    parts: partesUsuario,
-  });
+  historico.push({ role: 'user', parts: partesUsuario });
 
   while (true) {
     const resposta = await ai.models.generateContent({
@@ -194,9 +287,7 @@ export async function executarTurnoAgente(
     });
 
     const conteudoModelo = resposta.candidates?.[0]?.content;
-    if (conteudoModelo) {
-      historico.push(conteudoModelo);
-    }
+    if (conteudoModelo) historico.push(conteudoModelo);
 
     const chamadas = resposta.functionCalls;
     if (!chamadas || chamadas.length === 0) {
@@ -206,23 +297,16 @@ export async function executarTurnoAgente(
     const respostasDasFuncoes: Part[] = [];
     for (const chamada of chamadas) {
       const nomeFuncao = chamada.name ?? '';
-      console.log(`[SQLite Suporte] Executando ${nomeFuncao}:`, chamada.args);
       const funcaoAlvo = funcoesDisponiveis[nomeFuncao];
       const resultado = funcaoAlvo
         ? funcaoAlvo(chamada.args)
         : { erro: `Ferramenta ${nomeFuncao} não encontrada.` };
 
       respostasDasFuncoes.push({
-        functionResponse: {
-          name: nomeFuncao,
-          response: resultado,
-        },
+        functionResponse: { name: nomeFuncao, response: resultado },
       });
     }
 
-    historico.push({
-      role: 'user',
-      parts: respostasDasFuncoes,
-    });
+    historico.push({ role: 'user', parts: respostasDasFuncoes });
   }
 }
