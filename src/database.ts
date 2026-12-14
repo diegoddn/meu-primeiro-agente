@@ -7,9 +7,16 @@ db.exec(`
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     protocolo TEXT UNIQUE NOT NULL,
     cliente TEXT NOT NULL,
+    idioma TEXT DEFAULT 'PT-BR',
+    tipo_itil TEXT DEFAULT 'Incidente',
     categoria TEXT NOT NULL,
-    prioridade TEXT DEFAULT 'Média',
+    impacto TEXT DEFAULT 'Médio',
+    urgencia TEXT DEFAULT 'Média',
+    prioridade TEXT DEFAULT 'P3 - Média',
+    sla_horas INTEGER DEFAULT 8,
+    grupo_atendimento TEXT DEFAULT 'N1 - Service Desk',
     descricao TEXT NOT NULL,
+    diagnostico_n1 TEXT,
     status TEXT DEFAULT 'Aberto',
     criado_em TEXT NOT NULL
   );

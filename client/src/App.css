@@ -25,12 +25,12 @@ body,
   display: flex;
   gap: 20px;
   width: 100%;
-  max-width: 1150px;
+  max-width: 1180px;
   height: 92vh;
 }
 
 .chat-container {
-  flex: 1.2;
+  flex: 1.15;
   background: #1e293b;
   border-radius: 14px;
   display: flex;
@@ -47,6 +47,7 @@ header {
   justify-content: space-between;
   align-items: center;
   flex-shrink: 0;
+  gap: 8px;
 }
 header h1 {
   font-size: 1.05rem;
@@ -56,13 +57,40 @@ header button {
   background: #334155;
   color: #e2e8f0;
   border: none;
-  padding: 8px 14px;
+  padding: 8px 12px;
   border-radius: 8px;
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 500;
 }
 header button:hover {
   background: #475569;
+}
+header button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.header-acoes {
+  display: flex;
+  gap: 8px;
+}
+.btn-csi {
+  background: #0284c7 !important;
+  color: #fff !important;
+}
+.btn-csi:hover {
+  background: #0369a1 !important;
+}
+
+.aviso-fila {
+  background: rgba(56, 189, 248, 0.12);
+  color: #bae6fd;
+  font-size: 0.82rem;
+  padding: 8px 14px;
+  border-bottom: 1px solid #334155;
+  text-align: center;
+  flex-shrink: 0;
 }
 
 .mensagens {
@@ -202,7 +230,7 @@ button:disabled {
 }
 
 .painel-db {
-  flex: 1;
+  flex: 1.05;
   background: #1e293b;
   border-radius: 14px;
   display: flex;
@@ -249,6 +277,7 @@ button:disabled {
   color: #64748b;
   font-size: 0.88rem;
 }
+
 .card-chamado {
   background: #0f172a;
   border: 1px solid #334155;
@@ -265,6 +294,7 @@ button:disabled {
 .card-chamado.andamento {
   border-left-color: #f59e0b;
 }
+
 .card-chamado-topo {
   display: flex;
   justify-content: space-between;
@@ -273,23 +303,59 @@ button:disabled {
   font-weight: bold;
   color: #38bdf8;
   gap: 8px;
+  flex-wrap: wrap;
 }
 .badge {
   padding: 3px 9px;
   border-radius: 99px;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   background: #334155;
   color: #e2e8f0;
   white-space: nowrap;
 }
+.badge.prio-p1 {
+  background: #991b1b;
+  color: #fecaca;
+}
+.badge.prio-p2 {
+  background: #9a3412;
+  color: #fed7aa;
+}
+
+.card-tags-itil {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.card-tags-itil span {
+  font-size: 0.74rem;
+  background: #1e293b;
+  color: #cbd5e1;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid #334155;
+}
+
 .card-chamado p {
   color: #cbd5e1;
   margin-bottom: 6px;
   line-height: 1.4;
 }
+.box-diagnostico {
+  background: #1e293b;
+  border-left: 2px solid #38bdf8;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  color: #e2e8f0;
+  margin: 8px 0;
+}
 .card-chamado small {
   color: #64748b;
   font-size: 0.78rem;
+  display: block;
+  margin-top: 4px;
 }
 
 @media (max-width: 850px) {

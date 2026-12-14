@@ -3,7 +3,7 @@ import type { Chamado, ImagemAnexada, MensagemChat } from './types';
 import './App.css';
 
 const MENSAGEM_BOAS_VINDAS =
-  'Olá! Sou o assistente de Suporte Técnico. Descreva o problema ou anexe um print do erro que eu analiso e abro o chamado técnico para você. Após a abertura do protocolo, basta aguardar no chat que logo você será atendido pelo suporte técnico.';
+  'Olá! Sou o assistente de Suporte Técnico. Você pode descrever o problema ou anexar/colar um print do erro que eu analiso e abro o chamado técnico para você.';
 
 export function App() {
   const [abaMobile, setAbaMobile] = useState<'chat' | 'fila'>('chat');
@@ -76,20 +76,19 @@ export function App() {
     }
   }
 
-  async function enviarMensagem(e?: FormEvent) {
-    e?.preventDefault();
-    const texto = textoInput.trim();
-    if ((!texto && !imagemAnexada) || enviando) return;
+  async function processarEnvio(textoParaEnviar: string, imagemParaEnviar: ImagemAnexada | null = null) {
+    const texto = textoParaEnviar.trim();
+    if ((!texto && !imagemParaEnviar) || enviando) return;
 
     const novaMsgUsuario: MensagemChat = {
       id: crypto.randomUUID(),
       remetente: 'user',
       texto: texto || 'Imagem enviada',
-      imagemUrl: imagemAnexada?.dataUrl,
+      imagemUrl: imagemParaEnviar?.dataUrl,
     };
 
-    const payloadImagem = imagemAnexada
-      ? { data: imagemAnexada.data, mimeType: imagemAnexada.mimeType }
+    const payloadImagem = imagemParaEnviar
+      ? { data: imagemParaEnviar.data, mimeType: imagemParaEnviar.mimeType }
       : null;
 
     setMensagens((prev) => [...prev, novaMsgUsuario]);
@@ -142,6 +141,18 @@ export function App() {
     }
   }
 
+  function enviarMensagem(e?: FormEvent) {
+    e?.preventDefault();
+    processarEnvio(textoInput, imagemAnexada);
+  }
+
+  function dispararAnaliseITIL() {
+    setAbaMobile('chat');
+    processarEnvio(
+      'Faça uma análise de tendências operacionais, incidentes críticos e oportunidades de melhoria contínua (ITIL CSI) com base nos chamados atuais.'
+    );
+  }
+
   async function reiniciarConversa() {
     await fetch('/reset', {
       method: 'POST',
@@ -152,8 +163,15 @@ export function App() {
     setImagemAnexada(null);
   }
 
+  function obterClassePrioridade(prioridade?: string) {
+    if (!prioridade) return '';
+    if (prioridade.startsWith('P1')) return 'prio-p1';
+    if (prioridade.startsWith('P2')) return 'prio-p2';
+    return '';
+  }
+
   const abertos = chamados.filter((c) => c.status === 'Aberto').length;
-  const andamento = chamados.filter((c) => c.status === 'Em Andamento').length;
+  const andamento = chamados.filter((c) => c.status === 'Em Andamento' || c.status === 'Escalado').length;
   const resolvidos = chamados.filter((c) => c.status === 'Resolvido').length;
 
   return (
@@ -185,6 +203,10 @@ export function App() {
             Nova Conversa
           </button>
         </header>
+
+        <div className="aviso-fila">
+          ⏳ Após registrar seu chamado, aguarde no chat que logo você será atendido pelo suporte técnico.
+        </div>
 
         <div className="mensagens">
           {mensagens.map((msg) => (
@@ -250,10 +272,15 @@ export function App() {
 
       <div className="painel-db">
         <header>
-          <h1>Fila de Chamados</h1>
-          <button type="button" onClick={carregarChamados}>
-            Atualizar
-          </button>
+          <h1>Fila ITIL ({chamados.length})</h1>
+          <div className="header-acoes">
+            <button type="button" className="btn-csi" onClick={dispararAnaliseITIL} disabled={enviando}>
+              📊 Análise ITIL
+            </button>
+            <button type="button" onClick={carregarChamados}>
+              Atualizar
+            </button>
+          </div>
         </header>
 
         <div className="resumo-status">
@@ -263,7 +290,7 @@ export function App() {
           </div>
           <div className="stat-box">
             <strong style={{ color: '#f59e0b' }}>{andamento}</strong>
-            <span>Andamento</span>
+            <span>Em Curso</span>
           </div>
           <div className="stat-box">
             <strong style={{ color: '#10b981' }}>{resolvidos}</strong>
@@ -277,21 +304,39 @@ export function App() {
           ) : (
             chamados.map((c) => {
               const classeStatus =
-                c.status === 'Resolvido' ? 'resolvido' : c.status === 'Em Andamento' ? 'andamento' : '';
+                c.status === 'Resolvido'
+                  ? 'resolvido'
+                  : c.status === 'Em Andamento' || c.status === 'Escalado'
+                  ? 'andamento'
+                  : '';
               return (
                 <div key={c.protocolo} className={`card-chamado ${classeStatus}`}>
                   <div className="card-chamado-topo">
                     <span>
-                      {c.protocolo} • {c.categoria}
+                      {c.protocolo} • {c.tipo_itil}
                     </span>
-                    <span className="badge">
-                      {c.status} • {c.prioridade}
+                    <span className={`badge ${obterClassePrioridade(c.prioridade)}`}>
+                      {c.prioridade} • SLA {c.sla_horas}h
                     </span>
                   </div>
+
+                  <div className="card-tags-itil">
+                    <span className="tag-grupo">🎯 {c.grupo_atendimento}</span>
+                    <span className="tag-cat">📂 {c.categoria}</span>
+                    <span className="tag-status">● {c.status}</span>
+                  </div>
+
                   <p>
-                    <strong>Solicitante:</strong> {c.cliente}
+                    <strong>Solicitante:</strong> {c.cliente} ({c.idioma || 'PT-BR'})
                   </p>
                   <p>{c.descricao}</p>
+
+                  {c.diagnostico_n1 && (
+                    <div className="box-diagnostico">
+                      <strong>Diagnóstico N1 (FCR):</strong> {c.diagnostico_n1}
+                    </div>
+                  )}
+
                   <small>Aberto em: {c.criado_em}</small>
                 </div>
               );
