@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { GoogleGenAI, Type, type Content, type FunctionDeclaration, type Part } from '@google/genai';
-import db from './database.js';
+import pool from './database.js';
 
 const ai = new GoogleGenAI({});
 
@@ -47,33 +47,34 @@ function calcularMatrizITIL(impacto: string, urgencia: string): { prioridade: st
   return { prioridade: 'P3 - Média', sla_horas: 8 };
 }
 
-function registrarChamado(args: RegistrarChamadoArgs) {
+async function registrarChamado(args: RegistrarChamadoArgs) {
   const prefixo = args.tipo_itil === 'Incidente' ? 'INC' : 'REQ';
   const protocolo = `${prefixo}-${Math.floor(1000 + Math.random() * 9000)}`;
-  const criadoEm = new Date().toLocaleString('pt-BR');
+  const criadoEm = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
   const { prioridade, sla_horas } = calcularMatrizITIL(args.impacto, args.urgencia);
 
-  const stmt = db.prepare(`
+  await pool.query(
+    `
     INSERT INTO chamados (
       protocolo, cliente, idioma, tipo_itil, categoria, impacto, urgencia,
       prioridade, sla_horas, grupo_atendimento, descricao, diagnostico_n1, status, criado_em
     )
-    VALUES (?, ?, 'PT-BR', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Aberto', ?)
-  `);
-
-  stmt.run(
-    protocolo,
-    args.cliente,
-    args.tipo_itil,
-    args.categoria,
-    args.impacto,
-    args.urgencia,
-    prioridade,
-    sla_horas,
-    args.grupo_atendimento,
-    args.descricao,
-    args.diagnostico_n1,
-    criadoEm
+    VALUES ($1, $2, 'PT-BR', $3, $4, $5, $6, $7, $8, $9, $10, $11, 'Aberto', $12)
+    `,
+    [
+      protocolo,
+      args.cliente,
+      args.tipo_itil,
+      args.categoria,
+      args.impacto,
+      args.urgencia,
+      prioridade,
+      sla_horas,
+      args.grupo_atendimento,
+      args.descricao,
+      args.diagnostico_n1,
+      criadoEm,
+    ]
   );
 
   return {
@@ -90,10 +91,11 @@ function registrarChamado(args: RegistrarChamadoArgs) {
   };
 }
 
-function consultarChamado({ protocolo }: { protocolo: string }) {
-  const chamado = db
-    .prepare('SELECT * FROM chamados WHERE protocolo = ?')
-    .get(protocolo.toUpperCase().trim()) as Chamado | undefined;
+async function consultarChamado({ protocolo }: { protocolo: string }) {
+  const res = await pool.query('SELECT * FROM chamados WHERE protocolo = $1', [
+    protocolo.toUpperCase().trim(),
+  ]);
+  const chamado = res.rows[0] as Chamado | undefined;
 
   if (!chamado) {
     return { encontrado: false, mensagem: `Protocolo ${protocolo} não localizado no sistema.` };
@@ -101,7 +103,7 @@ function consultarChamado({ protocolo }: { protocolo: string }) {
   return { encontrado: true, chamado };
 }
 
-function atualizarChamado({
+async function atualizarChamado({
   protocolo,
   status,
   grupo_atendimento,
@@ -117,36 +119,36 @@ function atualizarChamado({
     return { sucesso: false, mensagem: `Status inválido. Use: ${statusPermitidos.join(', ')}.` };
   }
 
-  const info = grupo_atendimento
-    ? db
-        .prepare('UPDATE chamados SET status = ?, grupo_atendimento = ? WHERE protocolo = ?')
-        .run(status, grupo_atendimento, code)
-    : db.prepare('UPDATE chamados SET status = ? WHERE protocolo = ?').run(status, code);
+  const res = grupo_atendimento
+    ? await pool.query('UPDATE chamados SET status = $1, grupo_atendimento = $2 WHERE protocolo = $3', [
+        status,
+        grupo_atendimento,
+        code,
+      ])
+    : await pool.query('UPDATE chamados SET status = $1 WHERE protocolo = $2', [status, code]);
 
-  if (info.changes === 0) {
+  if (res.rowCount === 0) {
     return { sucesso: false, mensagem: `Protocolo ${code} não encontrado.` };
   }
 
   return { sucesso: true, protocolo: code, novoStatus: status, grupo_atendimento };
 }
 
-function analisarTendenciasOperacionais() {
-  const porCategoria = db
-    .prepare('SELECT categoria, COUNT(*) as total FROM chamados GROUP BY categoria ORDER BY total DESC')
-    .all();
-  const criticos = db
-    .prepare(
-      "SELECT protocolo, categoria, descricao, status FROM chamados WHERE prioridade LIKE 'P1%' OR prioridade LIKE 'P2%'"
-    )
-    .all();
+async function analisarTendenciasOperacionais() {
+  const porCategoria = await pool.query(
+    'SELECT categoria, COUNT(*)::int as total FROM chamados GROUP BY categoria ORDER BY total DESC'
+  );
+  const criticos = await pool.query(
+    "SELECT protocolo, categoria, descricao, status FROM chamados WHERE prioridade LIKE 'P1%' OR prioridade LIKE 'P2%'"
+  );
 
   return {
-    distribuicaoPorCategoria: porCategoria,
-    incidentesAltaPrioridade: criticos,
+    distribuicaoPorCategoria: porCategoria.rows,
+    incidentesAltaPrioridade: criticos.rows,
   };
 }
 
-const funcoesDisponiveis: Record<string, (args: any) => Record<string, unknown>> = {
+const funcoesDisponiveis: Record<string, (args: any) => Promise<Record<string, unknown>>> = {
   registrarChamado,
   consultarChamado,
   atualizarChamado,
@@ -156,8 +158,7 @@ const funcoesDisponiveis: Record<string, (args: any) => Record<string, unknown>>
 const declaracoesFerramentas: FunctionDeclaration[] = [
   {
     name: 'registrarChamado',
-    description:
-      'Registra e classifica um atendimento técnico (Incidente ou Requisição) no sistema de suporte.',
+    description: 'Registra e classifica um atendimento técnico (Incidente ou Requisição) no banco de dados.',
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -172,11 +173,8 @@ const declaracoesFerramentas: FunctionDeclaration[] = [
           description:
             'Escolha a categoria exata: "Sistema Operacional Windows", "Redes e Conectividade (TCP/IP)", "Videoconferência (Hardware/Software)", "Hardware e Periféricos" ou "Softwares e Acessos".',
         },
-        impacto: {
-          type: Type.STRING,
-          description: 'Abrangência: Baixo (1 usuário), Médio (equipe/setor) ou Alto (operação crítica).',
-        },
-        urgencia: { type: Type.STRING, description: 'Criticidade: Baixa, Média ou Alta.' },
+        impacto: { type: Type.STRING, description: 'Baixo (1 usuário), Médio (equipe/setor) ou Alto (operação crítica).' },
+        urgencia: { type: Type.STRING, description: 'Baixa, Média ou Alta.' },
         grupo_atendimento: {
           type: Type.STRING,
           description:
@@ -185,8 +183,7 @@ const declaracoesFerramentas: FunctionDeclaration[] = [
         descricao: { type: Type.STRING, description: 'Descrição clara do problema ou solicitação do usuário.' },
         diagnostico_n1: {
           type: Type.STRING,
-          description:
-            'Verificações orientadas no primeiro atendimento (Windows, rede TCP/IP, periféricos, print analisado) e resultado.',
+          description: 'Verificações orientadas no primeiro atendimento e análise de eventual print.',
         },
       },
       required: [
@@ -299,7 +296,7 @@ export async function executarTurnoAgente(
       const nomeFuncao = chamada.name ?? '';
       const funcaoAlvo = funcoesDisponiveis[nomeFuncao];
       const resultado = funcaoAlvo
-        ? funcaoAlvo(chamada.args)
+        ? await funcaoAlvo(chamada.args)
         : { erro: `Ferramenta ${nomeFuncao} não encontrada.` };
 
       respostasDasFuncoes.push({
